@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ak – Free Image Background Remover & 250x250 Tool</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Ak is a free unlimited tool to remove background, enhance clarity and resize images to 250x250 PNG." />
+
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/@imgly/background-removal/dist/browser.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+
+<body>
+  <header>
+    <h1>Ak</h1>
+    <p>Remove background • Enhance clarity • Resize to 250×250</p>
+  </header>
+
+  <main>
+    <input type="file" id="upload" multiple accept="image/*" />
+    <button onclick="processImages()">Process Images</button>
+    <button onclick="downloadAll()">Download</button>
+
+    <div id="preview"></div>
+  </main>
+
+  <footer>
+    <p>100% Free • No Uploads • Unlimited Use</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
+body {
+  font-family: Arial, sans-serif;
+  background: #f3f3f3;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+}
+
+header {
+  background: #000;
+  color: #fff;
+  padding: 20px;
+}
+
+main {
+  background: #fff;
+  max-width: 420px;
+  margin: 20px auto;
+  padding: 15px;
+  border-radius: 8px;
+}
+
+input, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+button {
+  background: #000;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.9;
+}
+
+#preview canvas {
+  margin: 8px;
+  border: 1px solid #ddd;
+}
+
+footer {
+  font-size: 14px;
+  color: #555;
+  margin-bottom: 20px;
+}
+const preview = document.getElementById("preview");
+let processed = [];
+
+async function processImages() {
+  processed = [];
+  preview.innerHTML = "";
+
+  const files = document.getElementById("upload").files;
+  if (!files.length) {
+    alert("Please upload image(s)");
+    return;
+  }
+
+  for (let file of files) {
+    const bgRemoved = await imglyRemoveBackground(file);
+    const img = new Image();
+    img.src = URL.createObjectURL(bgRemoved);
+
+    await new Promise(resolve => img.onload = resolve);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 250;
+    canvas.height = 250;
+    const ctx = canvas.getContext("2d");
+
+    // White background
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 250, 250);
+
+    // Fit image
+    const scale = Math.min(250 / img.width, 250 / img.height);
+    const w = img.width * scale;
+    const h = img.height * scale;
+    const x = (250 - w) / 2;
+    const y = (250 - h) / 2;
+
+    // Enhance clarity
+    ctx.filter = "contrast(1.2) saturate(1.1)";
+    ctx.drawImage(img, x, y, w, h);
+    ctx.filter = "none";
+
+    processed.push(canvas);
+    preview.appendChild(canvas);
+  }
+}
+
+async function downloadAll() {
+  if (!processed.length) {
+    alert("Nothing to download");
+    return;
+  }
+
+  if (processed.length === 1) {
+    downloadCanvas(processed[0], "ak_250x250.png");
+  } else {
+    const zip = new JSZip();
+    processed.forEach((c, i) => {
+      zip.file(`ak_${i + 1}.png`, c.toDataURL("image/png").split(",")[1], { base64: true });
+    });
+    const blob = await zip.generateAsync({ type: "blob" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ak_images_250x250.zip";
+    a.click();
+  }
+}
+
+function downloadCanvas(canvas, name) {
+  const a = document.createElement("a");
+  a.href = canvas.toDataURL("image/png");
+  a.download = name;
+  a.click();
+}
